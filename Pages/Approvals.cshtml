@@ -1,0 +1,14 @@
+@page
+@model PRMS.Pages.ApprovalsModel
+<h2>Pending accounts</h2>
+@foreach (var u in Model.Pending)
+{
+    <form method="post" class="mb-2">
+        <input type="hidden" name="id" value="@u.Id" />
+        @u.Name (@u.Role)
+        <button name="approve" value="true" class="btn btn-success btn-sm">Approve</button>
+        <button name="approve" value="false" class="btn btn-danger btn-sm">Reject</button>
+    </form>
+}
+@if (Model.Pending.Count == 0) { <p>No pending accounts.</p> }
+<a href="/AdminDashboard">Back</a>

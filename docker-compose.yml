@@ -21,12 +21,16 @@ services:
     image: prms-web
     ports:
       - "8080:8080"
+    volumes:
+      - web-keys:/keys
     environment:
       ASPNETCORE_ENVIRONMENT: Docker
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
       ConnectionStrings__PRMSConnection: Server=db;Database=prms;Uid=root;Pwd=${MYSQL_ROOT_PASSWORD};
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
-  db-data:
+  db-data:   
+  web-keys:

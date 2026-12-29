@@ -6,29 +6,115 @@
     <title>@ViewData["Title"] - PRMS</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/careledger.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PRMS.styles.css" asp-append-version="true" />
 </head>
+@if (User.IsInRole("admin") || User.IsInRole("doctor") || User.IsInRole("employee"))
+{
+    <style>
+        #ai-btn {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            border: 0;
+            background: #1F4E79;
+            color: #fff;
+            font-size: 26px;
+            cursor: pointer;
+            z-index: 1000
+        }
+
+        #ai-box {
+            display: none;
+            position: fixed;
+            right: 20px;
+            bottom: 90px;
+            width: 320px;
+            background: #fff;
+            border: 1px solid #ccc;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,.2);
+            padding: 12px;
+            z-index: 1000
+        }
+
+            #ai-box input {
+                width: 100%;
+                padding: 8px;
+                margin-top: 8px;
+                box-sizing: border-box
+            }
+
+            #ai-box button {
+                width: 100%;
+                padding: 8px;
+                margin-top: 8px;
+                background: #1F4E79;
+                color: #fff;
+                border: 0;
+                border-radius: 5px
+            }
+
+        #ai-log {
+            height: 220px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            font-size: 14px
+        }
+    </style>
+    <button type="button" id="ai-btn" aria-label="Open AI assistant">💬</button>
+    <div id="ai-box">
+        <strong>PRMS Assistant</strong>
+        <div id="ai-log">Ask about doctor availability and appointments.</div>
+        <form id="ai-form">
+            <input id="ai-date" placeholder="Date (DD-MM-YYYY)" required />
+            <input id="ai-q" placeholder="Your question" maxlength="300" required />
+            <button type="submit">Ask</button>
+        </form>
+    </div>
+    <script>
+        const el = id => document.getElementById(id);
+        el('ai-btn').onclick = () => {
+          el('ai-box').style.display = el('ai-box').style.display === 'block' ? 'none' : 'block';
+        };
+        el('ai-form').onsubmit = async e => {
+          e.preventDefault();
+          const q = el('ai-q').value;
+          el('ai-log').textContent += '\n\nYou: ' + q;
+          el('ai-q').value = '';
+          try {
+            const res = await fetch('/api/ask', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ date: el('ai-date').value, question: q })
+            });
+            const data = await res.json();
+            el('ai-log').textContent += '\nAssistant: ' + data.answer;
+          } catch {
+            el('ai-log').textContent += '\nAssistant: Something went wrong.';
+          }
+          el('ai-log').scrollTop = el('ai-log').scrollHeight;
+        };
+    </script>
+}
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">PRMS</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Index">Home</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-page="/Privacy">Privacy</a>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </nav>
+    <header class="cl-top">
+       <a class="cl-brand" href="/Index">✚ CareLedger</a>
+       <nav>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <a href="/Index">Dashboard</a>
+            <a href="/Logout">Logout</a>
+        }
+        else
+        {
+            <a href="/Login">Login</a>
+            <a href="/Signup">Sign up</a>
+        }
+       </nav>
     </header>
     <div class="container">
         <main role="main" class="pb-3">

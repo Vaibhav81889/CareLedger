@@ -31,7 +31,16 @@ namespace PRMS.Pages
             try
             {
                 _connection.Open();
-
+                var check = new MySqlCommand(
+                    "SELECT COUNT(*) FROM tblPatient WHERE first_name=@f AND date_of_birth=@d AND phone=@ph", _connection);
+                check.Parameters.AddWithValue("@f", first_name);
+                check.Parameters.AddWithValue("@d", date_of_birth);
+                check.Parameters.AddWithValue("@ph", phone);
+                if (Convert.ToInt32(check.ExecuteScalar()) > 0)
+                {
+                   ErrorMessage = "This patient is already registered.";
+                   return Page();
+                }
                 string query = @"INSERT INTO tblPatient 
                     (first_name, last_name, gender, date_of_birth, 
                      blood_group, phone, email, address, city, state,

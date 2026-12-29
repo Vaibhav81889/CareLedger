@@ -1,0 +1,59 @@
+@page
+@model PRMS.Pages.PatientDashboardModel
+@{ ViewData["Title"] = "My Dashboard"; }
+
+<div class="cl-welcome">
+    <h2>Welcome, @User.Identity?.Name</h2>
+    <p class="text-muted mb-0">Your health records in one place</p>
+</div>
+@{
+    var latest = Model.Reports.FirstOrDefault();
+    var previous = Model.Reports.Skip(1).FirstOrDefault(r => r.Type == latest.Type);
+}
+@if (previous.Content != null)
+{
+    <h4 class="mt-4">What changed: @latest.Type</h4>
+    <table class="table bg-white">
+        <tr><th>Test</th><th>@previous.Date.ToString("dd-MM-yyyy")</th><th>@latest.Date.ToString("dd-MM-yyyy")</th><th>Change</th></tr>
+        @foreach (var row in PRMS.ReportComparer.Compare(previous.Content, latest.Content))
+        {
+            <tr><td>@row.Name</td><td>@row.Before</td><td>@row.After</td><td>@row.Change</td></tr>
+        }
+    </table>
+}
+<h4 class="mt-4">My reports</h4>
+@foreach (var r in Model.Reports)
+{
+    <div class="cl-tile mb-3">
+        <h5>@r.Type, @r.Date.ToString("dd-MM-yyyy")</h5>
+        <p style="white-space:pre-wrap">@r.Content</p>
+    </div>
+}
+@if (Model.Reports.Count == 0) { <p>No reports yet.</p> }
+
+<button id="rb" style="position:fixed;right:20px;bottom:20px;width:58px;height:58px;border-radius:50%;border:0;background:#2563eb;color:#fff;font-size:26px">💬</button>
+<div id="rx" class="cl-tile" hidden style="position:fixed;right:20px;bottom:90px;width:340px">
+  <b>My report assistant</b>
+  <div id="rl" style="height:240px;overflow-y:auto;white-space:pre-wrap;font-size:14px"></div>
+  <button type="button" class="btn btn-sm btn-outline-primary ask">Summarise my latest report</button>
+  <button type="button" class="btn btn-sm btn-outline-primary ask">Compare my last two reports</button>
+  <form id="rf" class="mt-2"><input id="rq" class="form-control" placeholder="Ask about your reports" maxlength="300" required /></form>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  $('rb').onclick = () => $('rx').hidden = !$('rx').hidden;
+  async function ask(q) {
+    $('rl').textContent += '\nYou: ' + q + '\n';
+    try {
+      const res = await fetch('/api/report-ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: q })
+      });
+      $('rl').textContent += 'Assistant: ' + (await res.json()).answer + '\n';
+    } catch { $('rl').textContent += 'Assistant: Something went wrong.\n'; }
+    $('rl').scrollTop = $('rl').scrollHeight;
+  }
+  document.querySelectorAll('.ask').forEach(b => b.onclick = () => ask(b.textContent));
+  $('rf').onsubmit = e => { e.preventDefault(); ask($('rq').value); $('rq').value = ''; };
+</script>

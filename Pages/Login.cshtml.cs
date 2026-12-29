@@ -1,92 +1,108 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using MySql.Data.MySqlClient;
+using System.Security.Claims;
 
 namespace PRMS.Pages
 {
     public class LoginModel : PageModel
     {
-        private readonly MySqlConnection _connection;
+        private readonly MySqlConnection _db;
         private readonly ILogger<LoginModel> _logger;
         public string ErrorMessage { get; set; } = "";
 
-        public LoginModel(MySqlConnection connection, ILogger<LoginModel> logger)
+        public LoginModel(MySqlConnection db, ILogger<LoginModel> logger)
         {
-            _connection = connection;
+            _db = db;
             _logger = logger;
         }
 
-        public void OnGet() { }
+        public static string? HomeFor(string? role) => role switch
+        {
+            "admin" => "/AdminDashboard",
+            "doctor" => "/DoctorDashboard",
+            "employee" => "/PatientRegistration",
+            "patient" => "/PatientDashboard",
+            _ => null
+        };
 
-        public IActionResult OnPost(string username, string password)
+        public IActionResult OnGet() =>
+            HomeFor(User.FindFirstValue(ClaimTypes.Role)) is string page
+                ? RedirectToPage(page)
+                : Redirect("/Index?login=true");
+
+        public async Task<IActionResult> OnPostAsync(string username, string password)
         {
             try
             {
-                _connection.Open();
+                await _db.OpenAsync();
+               int id = 0;
+               string role = "", hash = "";
+               bool active = false;
 
-                int userId = 0;
-                string role = "";
-                string storedHash = "";
-
-                using (var cmd = new MySqlCommand(
-                    "SELECT user_id, role, password_hash FROM tblUser WHERE username=@username AND is_active=1",
-                    _connection))
-                {
-                    cmd.Parameters.AddWithValue("@username", username);
-                    using var reader = cmd.ExecuteReader();
-                    if (reader.Read())
-                    {
-                        userId = Convert.ToInt32(reader["user_id"]);
-                        role = reader["role"].ToString() ?? "";
-                        storedHash = reader["password_hash"].ToString() ?? "";
+               using (var cmd = new MySqlCommand(
+                   "SELECT user_id, role, password_hash, is_active FROM tblUser WHERE username=@u", _db))
+               {
+                   cmd.Parameters.AddWithValue("@u", username);
+                   using var r = cmd.ExecuteReader();
+                   if (r.Read())
+                   {
+                      id = r.GetInt32(0);
+                      role = r.GetString(1);
+                      hash = r.GetString(2);
+                      active = r.GetBoolean(3);
                     }
                 }
 
-                bool valid = false;
-                if (userId != 0)
+                bool hashed = hash.StartsWith("$2");
+                bool valid = id != 0 && (hashed ? BCrypt.Net.BCrypt.Verify(password, hash) : hash == password);
+                if (!valid) return Fail("Invalid username or password.");
+                if (!active) return Fail(role is "doctor" or "employee"
+                   ? "Your account is waiting for admin approval."
+                   : "Your account is disabled.");
+
+                if (!hashed)
                 {
-                    if (storedHash.StartsWith("$2"))
-                    {
-                        valid = BCrypt.Net.BCrypt.Verify(password, storedHash);
-                    }
-                    else if (storedHash == password)
-                    {
-                        // Legacy plain-text password: accept once, then upgrade to a hash
-                        valid = true;
-                        using var upd = new MySqlCommand(
-                            "UPDATE tblUser SET password_hash=@h WHERE user_id=@id", _connection);
-                        upd.Parameters.AddWithValue("@h", BCrypt.Net.BCrypt.HashPassword(password));
-                        upd.Parameters.AddWithValue("@id", userId);
-                        upd.ExecuteNonQuery();
-                        _logger.LogInformation("Upgraded password hash for user {UserId}", userId);
-                    }
+                    using var upd = new MySqlCommand("UPDATE tblUser SET password_hash=@h WHERE user_id=@id", _db);
+                    upd.Parameters.AddWithValue("@h", BCrypt.Net.BCrypt.HashPassword(password));
+                    upd.Parameters.AddWithValue("@id", id);
+                    upd.ExecuteNonQuery();
                 }
 
-                _connection.Close();
+                if (HomeFor(role) is not string page) return Fail("This role has no dashboard yet.");
 
-                if (!valid)
+                var identity = new ClaimsIdentity(new[]
                 {
-                    _logger.LogWarning("Failed login for username {Username}", username);
-                    ErrorMessage = "Invalid username or password. Please try again.";
-                    return Page();
-                }
+                    new Claim(ClaimTypes.Name, username),
+                    new Claim(ClaimTypes.Role, role)
+                }, CookieAuthenticationDefaults.AuthenticationScheme);
 
-                return role switch
-                {
-                    "admin" => RedirectToPage("/AdminDashboard"),
-                    "doctor" => RedirectToPage("/DoctorDashboard"),
-                    "patient" => RedirectToPage("/PatientDashboard"),
-                    "employee" => RedirectToPage("/EmployeeDashboard"),
-                    _ => Page()
-                };
+                await HttpContext.SignInAsync(new ClaimsPrincipal(identity),
+                    new AuthenticationProperties
+                    {
+                        IsPersistent = true,
+                        ExpiresUtc = DateTimeOffset.UtcNow.AddDays(30)
+                    });
+
+                return RedirectToPage(page);
             }
             catch (Exception ex)
             {
-                if (_connection.State == System.Data.ConnectionState.Open) _connection.Close();
                 _logger.LogError(ex, "Login error");
-                ErrorMessage = "Something went wrong. Please try again.";
-                return Page();
+                return Fail("Something went wrong. Please try again.");
             }
+            finally
+            {
+                await _db.CloseAsync();
+            }
+        }
+
+        private IActionResult Fail(string message)
+        {
+            TempData["LoginError"] = message;
+            return Redirect("/Index?login=true");
         }
     }
 }

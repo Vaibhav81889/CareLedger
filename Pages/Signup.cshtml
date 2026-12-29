@@ -1,0 +1,32 @@
+@page
+@model PRMS.Pages.SignupModel
+<div style="max-width:400px;margin:auto">
+  <h2>Create account</h2>
+  <p>@Model.Message</p>
+  <form method="post">
+    <select name="role" id="role" class="form-select mb-2">
+      <option value="patient">Patient</option>
+      <option value="doctor">Doctor</option>
+      <option value="employee">Employee</option>
+    </select>
+    <input name="username" class="form-control mb-2" placeholder="Username" maxlength="80" required />
+    <input name="password" type="password" class="form-control mb-2" placeholder="Password (8+ characters)" minlength="8" required />
+    <fieldset id="patient">
+      <input name="firstName" class="form-control mb-2" placeholder="First name" required />
+      <input name="lastName" class="form-control mb-2" placeholder="Last name" required />
+      <select name="gender" class="form-select mb-2"><option>Male</option><option>Female</option><option>Other</option></select>
+      <label>Date of birth</label>
+      <input name="dob" type="date" class="form-control mb-2" required />
+      <input name="phone" class="form-control mb-2" placeholder="Phone" maxlength="15" required />
+    </fieldset>
+    <button class="btn btn-primary w-100">Sign up</button>
+  </form>
+  <a href="/Login">Back to login</a>
+</div>
+<script>
+  const role = document.getElementById('role');
+  role.onchange = () => {
+    const f = document.getElementById('patient');
+    f.disabled = f.hidden = role.value !== 'patient';
+  };
+</script>

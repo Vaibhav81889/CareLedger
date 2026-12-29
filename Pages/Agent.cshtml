@@ -1,0 +1,22 @@
+@page
+@model PRMS.Pages.AgentModel
+<div class="box">
+  <h2>CareLedger Agent</h2>
+  <form method="post" asp-page-handler="Ask">
+    <input name="question" class="form-control mb-2" maxlength="300" required
+           placeholder="e.g. Summarise P-3's latest report and draft a follow-up in 2 weeks" />
+    <button class="btn-add">Ask</button>
+  </form>
+  <p class="mt-3" style="white-space:pre-wrap">@Model.Answer</p>
+  <h4>Pending reminders</h4>
+  @foreach (var r in Model.Pending)
+  {
+      <form method="post" asp-page-handler="Decide" class="mb-2">
+          <input type="hidden" name="id" value="@r.Id" />
+          P-@r.Patient, @r.Due.ToString("dd-MM-yyyy"): @r.Note
+          <button name="approve" value="true" class="btn btn-success btn-sm">Approve</button>
+          <button name="approve" value="false" class="btn btn-danger btn-sm">Reject</button>
+      </form>
+  }
+  @if (Model.Pending.Count == 0) { <p>None.</p> }
+</div>
