@@ -1,6 +1,6 @@
 # CareLedger- Secure Patient Records and Billing
 
-![CI](https://github.com/Vaibhav81889/PRMS/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/Vaibhav81889/CareLedger/actions/workflows/ci.yml/badge.svg)
 
 A web application for managing hospital patient records, doctors, appointments, and billing. Built as an IGNOU MCA project (MCSP-232) and extended with Docker and a CI pipeline.
 
