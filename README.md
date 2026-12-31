@@ -1,97 +1,41 @@
-# CareLedger- Secure Patient Records and Billing
+# CareLedger - Secure Patient Records and Billing
 
 ![CI](https://github.com/Vaibhav81889/CareLedger/actions/workflows/ci.yml/badge.svg)
 
-A web application for managing hospital patient records, doctors, appointments, and billing. Built as an IGNOU MCA project (MCSP-232) and extended with Docker and a CI pipeline.
+**Live demo:** https://careledger-drab.vercel.app
+
+> Demo project. Do not enter real personal or medical information.
+
+A web application for patient records, appointments, billing and AI-assisted report explanations. It began as my MCA project and was extended with AI features, Docker and CI.
 
 ## Features
 
-- Role-based login (Admin, Doctor, Employee, Patient)
-- Patient and doctor registration
-- Appointment booking linked to patients and doctors
-- Itemized billing (consultation, tests, medicine, room) with discount and tax
-- Payment recording for pending bills
-- Health endpoint at `/health`
-- Application logging with `ILogger`
+- Role-based login for admin, doctor, employee and patient
+- Patient signup, with admin approval for doctor and employee accounts
+- Patient and doctor registration, appointment booking
+- Itemised billing and payment recording
+- Medical reports, with side-by-side comparison for patients
 - BCrypt password hashing
+
+## AI Features (synthetic data only)
+
+- Staff chat for doctor availability and appointments
+- Patient chat that explains and summarises the patient's own reports
+- Agent that reads reports and drafts follow-up reminders for staff approval
+- Agent requests and tool calls are logged
+
+Report text and questions are sent to Google's Gemini API.
 
 ## Tech Stack
 
 | Layer | Technology |
 |---|---|
-| Web app | ASP.NET Core 8 (Razor Pages), C# |
-| Database | MySQL 8.0 |
-| Data access | MySql.Data (parameterized queries) |
-| Tests | xUnit |
-| Containers | Docker, Docker Compose |
-| CI/CD | GitHub Actions, GitHub Container Registry |
-
-## Run with Docker
-
-Requirements: Docker Desktop.
-
-```bash
-copy .env.example .env      # Windows (use cp on Linux/macOS)
-# edit .env and set MYSQL_ROOT_PASSWORD
-docker compose up --build
-```
-
-The app runs at `http://localhost:8080/Login`. MySQL is exposed on port `3307`.
-
-`db/init.sql` creates the schema only. Create the first admin user:
-
-```bash
-docker compose exec db mysql -uroot -p prms -e "INSERT INTO tblUser (username, password_hash, role, is_active) VALUES ('admin', 'admin123', 'admin', TRUE);"
-```
-
-Enter the password from your `.env` when prompted. Then log in with `admin` / `admin123`.
-
-Stop and remove everything, including the database volume:
-
-```bash
-docker compose down -v
-```
-
-## Configuration
-
-| Variable | Purpose |
-|---|---|
-| `MYSQL_ROOT_PASSWORD` | MySQL root password (set in `.env`) |
-| `ConnectionStrings__PRMSConnection` | Connection string, set by `docker-compose.yml` |
-| `ASPNETCORE_ENVIRONMENT` | `Docker` inside the container (disables HTTPS redirect) |
-
-Secrets are read from environment variables. `.env` is excluded from Git.
-
-## CI/CD
-
-`.github/workflows/ci.yml` runs on every push:
-
-1. **build-and-test:** restores, builds, and runs the xUnit tests.
-2. **docker:** builds the Docker image. On `main`, it pushes the image to `ghcr.io` with the `latest` and commit SHA tags.
-
-## Database
-
-12 tables, normalized to 3NF: `tblUser`, `tblPatient`, `tblDoctor`, `tblEmployee`, `tblSpecialization`, `tblRoom`, `tblAppointment`, `tblMedicalRecord`, `tblAdmission`, `tblDischarge`, `tblBilling`, `tblBillingItem`.
-
-```mermaid
-erDiagram
-    tblUser ||--o| tblPatient : "login"
-    tblUser ||--o| tblDoctor : "login"
-    tblUser ||--o| tblEmployee : "login"
-    tblPatient ||--o{ tblAppointment : "books"
-    tblDoctor ||--o{ tblAppointment : "attends"
-    tblPatient ||--o{ tblMedicalRecord : "has"
-    tblDoctor ||--o{ tblMedicalRecord : "writes"
-    tblAppointment ||--o| tblMedicalRecord : "visit"
-    tblPatient ||--o{ tblAdmission : "admitted"
-    tblDoctor ||--o{ tblAdmission : "treats"
-    tblRoom ||--o{ tblAdmission : "assigned"
-    tblAdmission ||--o| tblDischarge : "ends"
-    tblPatient ||--o{ tblBilling : "billed"
-    tblAppointment ||--o| tblBilling : "OPD bill"
-    tblAdmission ||--o| tblBilling : "IPD bill"
-    tblBilling ||--o{ tblBillingItem : "contains"
-```
+| Web | ASP.NET Core 8 (Razor Pages), C# |
+| Database | MySQL 8 (local), TiDB Cloud (demo) |
+| AI | Google Gemini API |
+| Testing | xUnit |
+| DevOps | Docker, Docker Compose, GitHub Actions, GHCR |
+| Hosting | Vercel (container) |
 
 ## Screenshots
 
@@ -103,19 +47,46 @@ erDiagram
 |---|---|
 | ![Patients](docs/screenshots/patients.png) | ![Pay bills](docs/screenshots/paybill.png) |
 
+## Run Locally
+
+```bash
+copy .env.example .env   # set MYSQL_ROOT_PASSWORD and GEMINI_API_KEY
+docker compose up --build
+```
+
+Create the first admin (enter your MySQL password when asked):
+
+```bash
+docker compose exec db mysql -uroot -p prms -e "INSERT INTO tblUser (username,password_hash,role,is_active) VALUES ('admin','ChooseAPassword1','admin',1)"
+```
+
+Open http://localhost:8080. The password is hashed on first login.
+
+## CI/CD
+
+GitHub Actions builds and tests every push, then builds the Docker image. On `main`, the image is published to GitHub Container Registry.
+
+## Database
+
+15 tables.
+
+```mermaid
+erDiagram
+    tblUser ||--o| tblPatient : "login"
+    tblPatient ||--o{ tblAppointment : "books"
+    tblDoctor ||--o{ tblAppointment : "attends"
+    tblPatient ||--o{ tblBilling : "billed"
+    tblBilling ||--o{ tblBillingItem : "contains"
+    tblPatient ||--o{ tblReport : "has"
+    tblPatient ||--o{ tblReminder : "follow-up"
+```
+
+The diagram shows the main relationships.
+
 ## Known Limitations
 
-- Passwords are hashed with BCrypt. Seed passwords inserted as plain text are upgraded to hashes on first login.
-- Payments are recorded in the database. No payment gateway is integrated yet.
-- Doctor, Employee, and Patient dashboards have limited features compared to Admin.
-
-## Project Structure
-
-```
-Pages/           Razor Pages (UI and page logic)
-PRMS.Tests/      xUnit tests for billing calculation
-db/init.sql      Database schema
-Dockerfile       Multi-stage build
-docker-compose.yml
-.github/workflows/ci.yml
-```
+- Every doctor can access every patient's reports.
+- Only the agent writes to the audit log.
+- Name removal before AI calls is basic, not true anonymisation.
+- Payments are recorded only. There is no payment gateway.
+- On the demo, you may be signed out after the app has been idle.
